@@ -84,6 +84,28 @@ public enum ArtifactPaths {
 
   public static func isHTML(_ path: String) -> Bool { contentType(path).hasPrefix("text/html") }
 
+  /// The answer to a request for `file`, by the desktop's rules in `byte-range.ts`: the part its `Range` header names,
+  /// or all of it for no header, a malformed one or several parts. The system's player asks for an MP4 or a sound by
+  /// parts, and plays nothing unless the answer tells the file's size.
+  public static func answer(_ file: Data, range: String?) -> (status: Int, headers: [String: String], body: Data) {
+    let size = file.count
+    func answer(_ status: Int, _ bytes: Range<Int>, _ place: String? = nil) -> (Int, [String: String], Data) {
+      var headers = ["Accept-Ranges": "bytes", "Content-Length": "\(bytes.count)"]
+      headers["Content-Range"] = place.map { "bytes \($0)/\(size)" }
+      return (status, headers, file.dropFirst(bytes.lowerBound).prefix(bytes.count))
+    }
+    guard let asked = range?.wholeMatch(of: /\s*bytes=\s*([0-9]*)\s*-\s*([0-9]*)\s*/.ignoresCase())?.output,
+      !asked.1.isEmpty || !asked.2.isEmpty
+    else { return answer(200, 0..<size) }
+    // A number left out, or too large to read, reaches past the end.
+    let (from, to) = (Int(asked.1) ?? .max, Int(asked.2) ?? .max)
+    let (start, last) = asked.1.isEmpty ? (max(0, size - to), .max) : (from, to)
+    if last < start { return answer(200, 0..<size) }
+    guard start < size else { return answer(416, 0..<0, "*") }
+    let end = min(last, size - 1)
+    return answer(206, start..<end + 1, "\(start)-\(end)")
+  }
+
   private static let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))
 
   private static let types: [String: String] = [

@@ -156,6 +156,20 @@ private func json(_ text: String) throws -> JSONValue {
     }
   }
 
+  @Test func answersAPlayerWithThePartItAsksFor() {
+    func answer(_ range: String?) -> String {
+      let (status, headers, body) = ArtifactPaths.answer(Data("0123456789".utf8), range: range)
+      #expect(headers["Content-Length"] == "\(body.count)")
+      return "\(status) \(headers["Content-Range"] ?? "whole") \(String(decoding: body, as: UTF8.self))"
+    }
+    #expect(answer("bytes=0-1") == "206 bytes 0-1/10 01")
+    #expect(answer("bytes=4-") == "206 bytes 4-9/10 456789")
+    #expect(answer("bytes=4-99") == "206 bytes 4-9/10 456789")
+    #expect(answer("bytes=-3") == "206 bytes 7-9/10 789")
+    for range in ["bytes=10-", "bytes=-0"] { #expect(answer(range) == "416 bytes */10 ") }
+    for range in [nil, "bytes=-", "bytes=5-3", "bytes=0-1,4-5"] { #expect(answer(range) == "200 whole 0123456789") }
+  }
+
   @Test func takesAnOlderCanvasPageOnItsEntryAlone() {
     let page = [URLQueryItem(name: "page", value: "2.3")]
     #expect(served("/_kettu/v/1/index.html", page)?.page == ArtifactPaths.Served.Page(group: 2, index: 3))
