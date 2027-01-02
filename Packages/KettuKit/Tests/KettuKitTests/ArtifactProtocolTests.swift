@@ -177,7 +177,8 @@ private func json(_ text: String) throws -> JSONValue {
     #expect(answer("bytes=0-1", ifRange: "\"v1\"") == "200 whole 0123456789")
     #expect(answer("bytes=10-", ifRange: "\"v1\"") == "200 whole 0123456789")
     // A long whitespace run in a malformed header is read once, not backtracked over.
-    let crafted = "bytes=" + String(repeating: " ", count: 8_000) + "-" + String(repeating: " ", count: 8_000)
+    let crafted =
+      "bytes=" + String(repeating: " ", count: 8_000) + "-" + String(repeating: " ", count: 8_000)
       + "!"
     #expect(answer(crafted) == "200 whole 0123456789")
     // A part cut from a slice that does not start at zero keeps the same bytes.
