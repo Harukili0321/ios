@@ -659,7 +659,11 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
     var headers = Self.headers(strict: isStrict)
     headers["Content-Type"] = type
     if case .file(let data, _) = answer {
-      let part = ArtifactPaths.answer(data, range: task.request.value(forHTTPHeaderField: "Range"))
+      let request = task.request
+      let isGet = (request.httpMethod ?? "GET").caseInsensitiveCompare("GET") == .orderedSame
+      let part = ArtifactPaths.answer(
+        data, range: isGet ? request.value(forHTTPHeaderField: "Range") : nil,
+        ifRange: isGet ? request.value(forHTTPHeaderField: "If-Range") : nil)
       (status, body) = (part.status, part.body)
       headers.merge(part.headers) { $1 }
     }
